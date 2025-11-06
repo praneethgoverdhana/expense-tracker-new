@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  # Expense Tracker Application
+  expense-tracker:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: expense-tracker-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    networks:
+      - expense-tracker-network
+    labels:
+      - "com.expense-tracker.description=Expense Tracker Web Application"
+      - "com.expense-tracker.version=1.0.0"
+
+  # Nginx Reverse Proxy (Optional - for SSL/domain)
+  nginx:
+    image: nginx:alpine
+    container_name: expense-tracker-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - expense-tracker
+    networks:
+      - expense-tracker-network
+    profiles:
+      - with-nginx
+    labels:
+      - "com.expense-tracker.description=Nginx Reverse Proxy"
+
+networks:
+  expense-tracker-network:
+    driver: bridge
+    name: expense-tracker-network
+
+# Volumes (if needed for future enhancements)
+# volumes:
+#   expense-tracker-data:
+#     name: expense-tracker-data
